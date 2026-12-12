@@ -1,0 +1,348 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Гра Змійка 🐍</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: linear-gradient(135deg, #101827, #172b35);
+    color: white;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.game {
+    text-align: center;
+    padding: 20px;
+    width: 100%;
+    max-width: 500px;
+}
+
+h1 {
+    color: #4ade80;
+    font-size: 38px;
+    margin-bottom: 15px;
+}
+
+.score {
+    font-size: 22px;
+    margin-bottom: 15px;
+}
+
+canvas {
+    background: #0b1720;
+    border: 3px solid #4ade80;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 400px;
+    aspect-ratio: 1;
+}
+
+button {
+    background: #4ade80;
+    color: #10251a;
+    border: none;
+    padding: 12px 25px;
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 15px;
+}
+
+button:hover {
+    background: #22c55e;
+}
+
+p {
+    color: #b9c9d2;
+    margin-top: 12px;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: repeat(3, 55px);
+    gap: 7px;
+    justify-content: center;
+    margin-top: 18px;
+}
+
+.controls button {
+    margin: 0;
+    padding: 12px;
+    font-size: 20px;
+}
+
+.controls .empty {
+    visibility: hidden;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="game">
+    <h1>🐍 Змійка</h1>
+
+    <div class="score">
+        Рахунок: <span id="score">0</span>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div>
+        <button onclick="restartGame()">🔄 Нова гра</button>
+    </div>
+
+    <p>Керування: стрілки на клавіатурі або кнопки нижче</p>
+
+    <div class="controls">
+        <button class="empty"></button>
+        <button onclick="changeDirection('UP')">⬆️</button>
+        <button class="empty"></button>
+
+        <button onclick="changeDirection('LEFT')">⬅️</button>
+        <button onclick="changeDirection('DOWN')">⬇️</button>
+        <button onclick="changeDirection('RIGHT')">➡️</button>
+    </div>
+
+    <p id="message">Натисни стрілку, щоб почати!</p>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const box = 20;
+const size = canvas.width / box;
+
+let snake;
+let food;
+let direction;
+let nextDirection;
+let score;
+let game;
+let running;
+let started;
+
+function restartGame() {
+    snake = [
+        { x: 10, y: 10 },
+        { x: 9, y: 10 },
+        { x: 8, y: 10 }
+    ];
+
+    direction = "RIGHT";
+    nextDirection = "RIGHT";
+    score = 0;
+    running = true;
+    started = false;
+
+    document.getElementById("score").textContent = score;
+    document.getElementById("message").textContent =
+        "Натисни стрілку, щоб почати!";
+
+    createFood();
+    clearInterval(game);
+    draw();
+}
+
+function createFood() {
+    do {
+        food = {
+            x: Math.floor(Math.random() * size),
+            y: Math.floor(Math.random() * size)
+        };
+    } while (snake.some(part =>
+        part.x === food.x && part.y === food.y
+    ));
+}
+
+function changeDirection(newDirection) {
+    if (!running) return;
+
+    if (!started) {
+        started = true;
+        game = setInterval(update, 120);
+        document.getElementById("message").textContent =
+            "Удачі! Збирай яблука 🍎";
+    }
+
+    const opposite = {
+        UP: "DOWN",
+        DOWN: "UP",
+        LEFT: "RIGHT",
+        RIGHT: "LEFT"
+    };
+
+    if (newDirection !== opposite[direction]) {
+        nextDirection = newDirection;
+    }
+}
+
+document.addEventListener("keydown", function(event) {
+    const keys = {
+        ArrowUp: "UP",
+        ArrowDown: "DOWN",
+        ArrowLeft: "LEFT",
+        ArrowRight: "RIGHT"
+    };
+
+    if (keys[event.key]) {
+        event.preventDefault();
+        changeDirection(keys[event.key]);
+    }
+});
+
+function update() {
+    direction = nextDirection;
+
+    let head = { ...snake[0] };
+
+    if (direction === "UP") head.y--;
+    if (direction === "DOWN") head.y++;
+    if (direction === "LEFT") head.x--;
+    if (direction === "RIGHT") head.x++;
+
+    // Перевірка зіткнення зі стінами
+    if (
+        head.x < 0 || head.x >= size ||
+        head.y < 0 || head.y >= size
+    ) {
+        endGame();
+        return;
+    }
+
+    const ateFood =
+        head.x === food.x && head.y === food.y;
+
+    // Перевірка зіткнення із собою
+    const body = ateFood ? snake : snake.slice(0, -1);
+
+    if (body.some(part =>
+        part.x === head.x && part.y === head.y
+    )) {
+        endGame();
+        return;
+    }
+
+    snake.unshift(head);
+
+    if (ateFood) {
+        score += 10;
+        document.getElementById("score").textContent = score;
+        createFood();
+    } else {
+        snake.pop();
+    }
+
+    draw();
+}
+
+function draw() {
+    ctx.fillStyle = "#0b1720";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Малюємо сітку
+    ctx.strokeStyle = "#142630";
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i <= canvas.width; i += box) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, canvas.height);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(canvas.width, i);
+        ctx.stroke();
+    }
+
+    // Малюємо їжу
+    ctx.fillStyle = "#ef4444";
+    ctx.beginPath();
+    ctx.arc(
+        food.x * box + box / 2,
+        food.y * box + box / 2,
+        box / 2 - 2,
+        0,
+        Math.PI * 2
+    );
+    ctx.fill();
+
+    // Малюємо змійку
+    snake.forEach((part, index) => {
+        ctx.fillStyle = index === 0 ? "#86efac" : "#22c55e";
+
+        ctx.fillRect(
+            part.x * box + 1,
+            part.y * box + 1,
+            box - 2,
+            box - 2
+        );
+
+        if (index === 0) {
+            ctx.fillStyle = "#10251a";
+
+            ctx.beginPath();
+            ctx.arc(
+                part.x * box + 7,
+                part.y * box + 7,
+                2,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(
+                part.x * box + 14,
+                part.y * box + 7,
+                2,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+        }
+    });
+}
+
+function endGame() {
+    clearInterval(game);
+    running = false;
+
+    document.getElementById("message").textContent =
+        "💀 Гру завершено! Твій рахунок: " + score;
+
+    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+    ctx.fillRect(0, 145, 400, 110);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 32px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("ГРА ЗАВЕРШЕНА", 200, 195);
+
+    ctx.font = "20px Arial";
+    ctx.fillText("Рахунок: " + score, 200, 230);
+}
+
+restartGame();
+
+</script>
+
+</body>
+</html>
